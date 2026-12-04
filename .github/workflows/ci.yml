@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    # Package.swift needs Swift tools 6.2, which comes with Xcode 26 on this image. Pin the
+    # runner rather than tracking macos-latest, which moves.
+    runs-on: macos-26
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Show toolchain
+        run: swift --version
+
+      - name: Build
+        run: swift build --build-tests
+
+      - name: Test
+        run: make test
+
+  # The tests run against fakes, so they prove nothing about the packaged binary. This
+  # job runs the real packaging script, which carries its own guards for failures that
+  # are invisible until install time.
+  package:
+    runs-on: macos-26
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # A runner holds no signing certificate, so the packaging script signs ad hoc. The
+      # bundle it makes here is a BUILD CHECK, not something to hand anyone: an ad-hoc
+      # signature carries no designated requirement, so macOS ties any privacy grant to the
+      # binary's hash and asks again after every rebuild. What it does prove is that the
+      # script still works end to end and that every guard inside it still passes.
+      - name: Build, sign and pack
+        run: make mcpb
+
+      - name: Bundle holds what the manifest describes
+        run: |
+          unzip -l dist/container-mcp.mcpb
+          for entry in manifest.json server/container-mcp; do
+            unzip -l dist/container-mcp.mcpb | grep -q "$entry" \
+              || { echo "::error::$entry missing from the bundle"; exit 1; }
+          done
+
+      # Apple silicon only, deliberately. The packaging script checks this too; this step
+      # shows the architectures in the log.
+      - name: Binary is arm64
+        run: |
+          archs=$(lipo -archs extension/server/container-mcp)
+          echo "architectures: $archs"
+          [ "$archs" = "arm64" ] \
+            || { echo "::error::expected arm64 only, got: $archs"; exit 1; }
+
+      # Claude Desktop reads the manifest's version and the server reports its own. Two
+      # places, one version: a mismatch is silent everywhere but here and in the tests.
+      - name: Version agrees across manifest and ContainerMCPServer.swift
+        run: |
+          manifest=$(plutil -extract version raw -o - extension/manifest.json)
+          source=$(grep -o 'version = "[^"]*"' Sources/ContainerMCPCore/Server/ContainerMCPServer.swift | head -1 | cut -d'"' -f2)
+          echo "manifest=$manifest source=$source"
+          [ "$manifest" = "$source" ] \
+            || { echo "::error::version mismatch — these two must agree"; exit 1; }
+
+      - name: Upload bundle for inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: container-mcp-mcpb-adhoc-signed
+          path: dist/container-mcp.mcpb
+          retention-days: 14

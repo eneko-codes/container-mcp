@@ -1,0 +1,17 @@
+{
+  "name": "container-mcp",
+  "displayName": "Apple container skills",
+  "version": "0.2.0",
+  "description": "Skills for running containers and building images with the Apple container desktop extension, which provides the tools.",
+  "author": {
+    "name": "eneko-codes"
+  },
+  "keywords": [
+    "containers",
+    "apple-container",
+    "skills",
+    "macos"
+  ],
+  "license": "MIT",
+  "repository": "https://github.com/eneko-codes/container-mcp"
+}
