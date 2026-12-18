@@ -1,0 +1,12 @@
+{
+  "name": "container-mcp",
+  "description": "Local marketplace for the container-mcp plugin, built from this repository.",
+  "owner": { "name": "eneko-codes" },
+  "plugins": [
+    {
+      "name": "container-mcp",
+      "source": "./plugin",
+      "description": "Skills for running containers and building images with the Apple container desktop extension, which provides the tools."
+    }
+  ]
+}

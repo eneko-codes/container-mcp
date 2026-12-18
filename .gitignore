@@ -1,0 +1,10 @@
+.build/
+.swiftpm/
+*.xcodeproj
+xcuserdata/
+.DS_Store
+extension/server/
+dist/
+.claude/
+
+extension/icon.png

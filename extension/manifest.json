@@ -1,0 +1,317 @@
+{
+  "manifest_version": "0.3",
+  "name": "container-mcp",
+  "display_name": "Apple container",
+  "version": "1.0.0",
+  "description": "Manage the Linux containers of Apple's container tool on this Mac under a strict policy",
+  "long_description": "A local MCP server written in Swift that lets Claude list, run, start, stop, exec into, build and delete the Linux containers that Apple's container tool runs on this Mac.\n\nEvery call passes one policy: host folders only inside the folders you choose (read-only unless you allow writing), published ports on 127.0.0.1 only, images only from the registries you list, CPU, memory and time limits, and a list of containers Claude may never touch. A stopped container's stored mounts, ports and networks are approved again when it is started. Write tools stay off until you turn on Allow write tools, and each call that runs, stops or deletes something needs confirm and the name of the object it is about.\n\nEvery call is logged in ~/Library/Logs/codes.eneko.mcp as the names of the containers, images, volumes and networks it touched, never a command, an environment value or an output.\n\nLists come in pages, and a result that leaves something out says so in plain words, with the offset to pass for the rest. A call is answered within 200 seconds, so a pull, a build or a command that needs longer cannot finish.\n\nNeeds container 1.7.1 installed and its service running. This server is not sandboxed: it registers the container service with launchd. Not affiliated with or endorsed by Apple Inc.",
+  "author": {
+    "name": "eneko-codes",
+    "url": "https://github.com/eneko-codes"
+  },
+  "homepage": "https://github.com/eneko-codes/container-mcp",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/eneko-codes/container-mcp"
+  },
+  "license": "MIT",
+  "keywords": [
+    "containers",
+    "apple-container",
+    "linux",
+    "macos",
+    "docker"
+  ],
+  "server": {
+    "type": "binary",
+    "entry_point": "server/container-mcp",
+    "mcp_config": {
+      "command": "${__dirname}/server/container-mcp",
+      "args": [
+        "--write-tools-enabled",
+        "${user_config.write_tools_enabled}",
+        "--read-only-folders",
+        "${user_config.read_only_folders}",
+        "--writable-folders",
+        "${user_config.writable_folders}",
+        "--host-port-min",
+        "${user_config.host_port_min}",
+        "--host-port-max",
+        "${user_config.host_port_max}",
+        "--registries",
+        "${user_config.registries}",
+        "--default-cpus",
+        "${user_config.default_cpus}",
+        "--max-cpus",
+        "${user_config.max_cpus}",
+        "--default-memory-mib",
+        "${user_config.default_memory_mib}",
+        "--max-memory-mib",
+        "${user_config.max_memory_mib}",
+        "--log-max-lines",
+        "${user_config.log_max_lines}",
+        "--log-max-bytes",
+        "${user_config.log_max_bytes}",
+        "--exec-timeout-seconds",
+        "${user_config.exec_timeout_seconds}",
+        "--exec-max-output-bytes",
+        "${user_config.exec_max_output_bytes}",
+        "--pull-timeout-seconds",
+        "${user_config.pull_timeout_seconds}",
+        "--build-timeout-seconds",
+        "${user_config.build_timeout_seconds}",
+        "--protected-containers",
+        "${user_config.protected_containers}"
+      ],
+      "env": {}
+    }
+  },
+  "tools": [
+    {
+      "name": "container_status",
+      "description": "Checks whether the container service runs and whether this server's configuration loaded. Starts nothing."
+    },
+    {
+      "name": "container_list",
+      "description": "Lists the containers of the container service. A container listed as protected in the extension settings shows only its name and status."
+    },
+    {
+      "name": "container_inspect",
+      "description": "Reads the full description of one container from the container service."
+    },
+    {
+      "name": "container_get_logs",
+      "description": "Reads the end of one container's output, or of its boot log. Only the last 20 MiB of a log can be read."
+    },
+    {
+      "name": "container_get_stats",
+      "description": "Reads one snapshot of a running container."
+    },
+    {
+      "name": "container_list_images",
+      "description": "Lists the local images."
+    },
+    {
+      "name": "container_inspect_image",
+      "description": "Reads one local image from the container service."
+    },
+    {
+      "name": "container_list_volumes",
+      "description": "Lists the named volumes. With name, returns that one row whole."
+    },
+    {
+      "name": "container_list_networks",
+      "description": "Lists the container networks. With name, returns that one row whole."
+    },
+    {
+      "name": "container_get_disk_usage",
+      "description": "Reads the disk space that images, containers and volumes use."
+    },
+    {
+      "name": "container_run",
+      "description": "Creates one Linux container, labelled as created by this server, and starts it in the background unless 'start' is false. It runs the image's code in its own virtual machine, and a mount marked writable lets that code change files of this Mac. It pulls the image first when it is not stored locally. It takes its default CPU and memory from the configuration. Published ports always bind 127.0.0.1, and a mount is read-only unless 'writable' is true. It has no TTY, stdin, privileged, capability, socket or SSH options. It gives up after the configured pull timeout (at most 170 seconds), which a large image may exceed."
+    },
+    {
+      "name": "container_start",
+      "description": "Starts one stopped container in the background. It runs the container's stored image code again, with the mounts, ports and networks stored in it, so those are approved again against the present settings first. A container that is already running is left as it is."
+    },
+    {
+      "name": "container_stop",
+      "description": "Stops one container gracefully, then kills it after 'timeout_seconds'. Its processes and tmpfs contents are lost; the files in mounts and volumes stay."
+    },
+    {
+      "name": "container_exec",
+      "description": "Runs an argument array, never a shell string, in one running container, with no TTY and no stdin. The command has the container's network and its writable mounts, so it can reach hosts on the internet and change files of this Mac that the container may write. It is killed at the timeout (the configured one, at most 170 seconds)."
+    },
+    {
+      "name": "container_pull_image",
+      "description": "Downloads one image from its registry into the local image store and unpacks it. The registry sees the image reference and this Mac's address. It stops at the configured pull timeout (at most 170 seconds), so an image that takes longer cannot be pulled."
+    },
+    {
+      "name": "container_build_image",
+      "description": "Builds one image from a folder with BuildKit and tags it, replacing a tag this server built or pulled earlier. The Dockerfile's RUN steps run in the container tool's shared buildkit container, with network access, and its base images are downloaded from their registries. It starts that buildkit container, or deletes and recreates it when its settings differ. It stops at the configured build timeout (at most 170 seconds), so a build that takes longer cannot finish."
+    },
+    {
+      "name": "container_create_volume",
+      "description": "Creates one named volume, labelled as created by this server. Its size is the only driver option."
+    },
+    {
+      "name": "container_create_network",
+      "description": "Creates one container network, labelled as created by this server, with no plugin options and no IPv6 prefix."
+    },
+    {
+      "name": "container_start_system",
+      "description": "Starts the container service when it is not running, by registering its launch agent with launchd as the container tool does; a service that is already running is left as it is. It never installs a kernel: when none is configured it says how to install one. It downloads the init image only from a listed registry."
+    },
+    {
+      "name": "container_delete",
+      "description": "Deletes one stopped container and its root filesystem. It cannot be undone."
+    },
+    {
+      "name": "container_delete_image",
+      "description": "Deletes one image reference. It cannot be undone."
+    },
+    {
+      "name": "container_delete_volume",
+      "description": "Deletes one volume and all its data. It cannot be undone."
+    },
+    {
+      "name": "container_delete_network",
+      "description": "Deletes one network. It cannot be undone."
+    }
+  ],
+  "user_config": {
+    "write_tools_enabled": {
+      "type": "boolean",
+      "title": "Allow write tools",
+      "description": "Let Claude create, start, stop, exec into, build and delete containers. Off: Claude can only look.",
+      "required": false,
+      "default": false
+    },
+    "read_only_folders": {
+      "type": "directory",
+      "title": "Folders containers may read",
+      "description": "Absolute paths. Containers may mount these folders, or folders inside them, read-only. Paths may not contain commas.",
+      "required": false,
+      "multiple": true,
+      "default": []
+    },
+    "writable_folders": {
+      "type": "directory",
+      "title": "Folders containers may change",
+      "description": "Absolute paths. Mounts inside these may be read-write when Claude asks for it.",
+      "required": false,
+      "multiple": true,
+      "default": []
+    },
+    "host_port_min": {
+      "type": "number",
+      "title": "Lowest host port",
+      "description": "Published ports always bind 127.0.0.1.",
+      "required": false,
+      "default": 8000,
+      "min": 1024,
+      "max": 65535
+    },
+    "host_port_max": {
+      "type": "number",
+      "title": "Highest host port",
+      "description": "Published ports always bind 127.0.0.1.",
+      "required": false,
+      "default": 8999,
+      "min": 1024,
+      "max": 65535
+    },
+    "registries": {
+      "type": "string",
+      "title": "Registries images may come from",
+      "description": "Bare domains, such as docker.io and ghcr.io. Separate several with commas.",
+      "required": false,
+      "default": "docker.io,ghcr.io"
+    },
+    "default_cpus": {
+      "type": "number",
+      "title": "Default CPUs per container",
+      "description": "Used when Claude does not ask for a number.",
+      "required": false,
+      "default": 2,
+      "min": 1,
+      "max": 64
+    },
+    "max_cpus": {
+      "type": "number",
+      "title": "Maximum CPUs per container",
+      "description": "Claude cannot ask for more.",
+      "required": false,
+      "default": 4,
+      "min": 1,
+      "max": 64
+    },
+    "default_memory_mib": {
+      "type": "number",
+      "title": "Default memory per container (MiB)",
+      "description": "Used when Claude does not ask for an amount.",
+      "required": false,
+      "default": 1024,
+      "min": 200,
+      "max": 1048576
+    },
+    "max_memory_mib": {
+      "type": "number",
+      "title": "Maximum memory per container (MiB)",
+      "description": "Claude cannot ask for more.",
+      "required": false,
+      "default": 4096,
+      "min": 200,
+      "max": 1048576
+    },
+    "log_max_lines": {
+      "type": "number",
+      "title": "Maximum log lines",
+      "description": "The most lines one log page returns; earlier lines are read with offset. Whatever is set, at most 40000 apply.",
+      "required": false,
+      "default": 500,
+      "min": 1,
+      "max": 100000
+    },
+    "log_max_bytes": {
+      "type": "number",
+      "title": "Maximum log bytes",
+      "description": "The most bytes of log text one log page returns. Whatever is set, at most 40000 apply.",
+      "required": false,
+      "default": 65536,
+      "min": 1,
+      "max": 10485760
+    },
+    "exec_timeout_seconds": {
+      "type": "number",
+      "title": "Command timeout (seconds)",
+      "description": "A command run in a container is killed after this and returns the output it had written. Whatever is set, at most 170 apply, because every call is answered within 200 seconds.",
+      "required": false,
+      "default": 60,
+      "min": 1,
+      "max": 3600
+    },
+    "exec_max_output_bytes": {
+      "type": "number",
+      "title": "Command output limit (bytes)",
+      "description": "The most output one command returns; the rest is discarded, and the result says how much. Whatever is set, at most 40000 apply.",
+      "required": false,
+      "default": 65536,
+      "min": 1,
+      "max": 10485760
+    },
+    "pull_timeout_seconds": {
+      "type": "number",
+      "title": "Image download timeout (seconds)",
+      "description": "A pull is abandoned after this. Whatever is set, at most 170 apply, so an image that needs longer cannot be pulled here.",
+      "required": false,
+      "default": 600,
+      "min": 1,
+      "max": 86400
+    },
+    "build_timeout_seconds": {
+      "type": "number",
+      "title": "Image build timeout (seconds)",
+      "description": "A build is abandoned after this. Whatever is set, at most 170 apply, so a build that needs longer cannot finish here.",
+      "required": false,
+      "default": 1800,
+      "min": 1,
+      "max": 86400
+    },
+    "protected_containers": {
+      "type": "string",
+      "title": "Containers Claude must never touch",
+      "description": "Container names. Claude can see that they exist but cannot start, stop, run commands in, read, or delete them. Every other container can be managed. Separate several with commas.",
+      "required": false,
+      "default": ""
+    }
+  },
+  "compatibility": {
+    "claude_desktop": ">=0.10.0",
+    "platforms": [
+      "darwin"
+    ]
+  },
+  "icon": "icon.png"
+}

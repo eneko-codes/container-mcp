@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleName</key>
+	<string>container-mcp</string>
+	<key>CFBundleIdentifier</key>
+	<string>codes.eneko.container-mcp</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>Lets Claude read a build folder on your Desktop when it builds an image through this local MCP server.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>Lets Claude read a build folder in your Documents folder when it builds an image through this local MCP server.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Lets Claude read a build folder in your Downloads folder when it builds an image through this local MCP server.</string>
+</dict>
+</plist>
