@@ -25,7 +25,7 @@ import Testing
     }
 
     private func pull(id: Int, meta: String) -> String {
-        #"{"jsonrpc":"2.0","id":\#(id),"method":"tools/call","params":{"name":"container_pull_image","arguments":{"reference":"alpine:3.20"}\#(meta)}}"#
+        #"{"jsonrpc":"2.0","id":\#(id),"method":"tools/call","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}\#(meta)},"name":"container_pull_image","arguments":{"reference":"alpine:3.20"}}}"#
     }
 
     @Test func progressPrecedesTheReplyAndOnlyGrows() async throws {
@@ -33,7 +33,7 @@ import Testing
         defer { fixture.remove() }
         await fixture.backend.set(pullProgress: [0, 0.5, 0.5, 1, 0.25, 0.75])
         let output = Output()
-        await serveRequests([pull(id: 1, meta: #","_meta":{"progressToken":"pull-1"}"#)], to: fixture, output: output)
+        await serveRequests([pull(id: 1, meta: #","progressToken":"pull-1""#)], to: fixture, output: output)
 
         let messages = output.messages
         let reply = try #require(messages.last)
@@ -61,7 +61,7 @@ import Testing
         defer { fixture.remove() }
         await fixture.backend.set(pullProgress: [1])
         let output = Output()
-        await serveRequests([pull(id: 3, meta: #","_meta":{"progressToken":7}"#)], to: fixture, output: output)
+        await serveRequests([pull(id: 3, meta: #","progressToken":7"#)], to: fixture, output: output)
         #expect(output.messages.count == 2)
         #expect(output.messages.first?["params"]?.objectValue?["progressToken"] == 7)
 

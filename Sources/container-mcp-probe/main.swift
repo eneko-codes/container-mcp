@@ -59,6 +59,12 @@ struct ProbeError: Error, CustomStringConvertible {
 ) async throws -> [String: Value] {
     lastRequestID += 1
     let id = Value.int(lastRequestID)
+    var parameters = parameters
+    var metadata = parameters["_meta"]?.objectValue ?? [:]
+    metadata["io.modelcontextprotocol/protocolVersion"] = .string(MCPHandler.protocolVersion)
+    metadata["io.modelcontextprotocol/clientCapabilities"] = [:]
+    metadata["io.modelcontextprotocol/clientInfo"] = ["name": "container-mcp-probe", "version": "0.1.0"]
+    parameters["_meta"] = .object(metadata)
     try send(["jsonrpc": "2.0", "id": id, "method": .string(method), "params": .object(parameters)])
     while let message = try await readMessage() {
         if message["id"] == id {
@@ -77,16 +83,11 @@ struct ProbeError: Error, CustomStringConvertible {
     throw ProbeError(description: "the server closed its output before answering \(method)")
 }
 
-let initialize = try await request(
-    "initialize",
-    [
-        "protocolVersion": "2025-11-25", "capabilities": [:],
-        "clientInfo": ["name": "container-mcp-probe", "version": "0.1.0"],
-    ])
-try send(["jsonrpc": "2.0", "method": "notifications/initialized"])
-let serverInfo = initialize["serverInfo"]?.objectValue ?? [:]
-print("## initialize")
-print("server: \(serverInfo["name"]?.stringValue ?? "?") \(serverInfo["version"]?.stringValue ?? "?"), protocol \(initialize["protocolVersion"]?.stringValue ?? "?")")
+let discovered = try await request("server/discover")
+let serverInfo = discovered["_meta"]?.objectValue?["io.modelcontextprotocol/serverInfo"]?.objectValue ?? [:]
+let versions = discovered["supportedVersions"]?.arrayValue?.compactMap(\.stringValue) ?? []
+print("## server/discover")
+print("server: \(serverInfo["name"]?.stringValue ?? "?") \(serverInfo["version"]?.stringValue ?? "?"), protocol \(versions.joined(separator: ", "))")
 
 let tools = try await request("tools/list")["tools"]?.arrayValue?.compactMap(\.objectValue) ?? []
 print("\n## tools/list: \(tools.count) tools")

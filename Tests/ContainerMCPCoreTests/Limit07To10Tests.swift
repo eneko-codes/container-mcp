@@ -236,7 +236,7 @@ private func json(_ result: ToolOutput) throws -> [String: Any] {
 
     func send(_ handler: MCPHandler, _ tool: String, _ arguments: String) async {
         _ = await handler.respond(
-            to: "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"\(tool)\",\"arguments\":\(arguments)}}")
+            to: "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientCapabilities\":{}},\"name\":\"\(tool)\",\"arguments\":\(arguments)}}")
     }
 
     @Test func aCommandAnEnvironmentAValueAndAnOutputNeverReachTheLog() async throws {
