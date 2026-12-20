@@ -201,10 +201,10 @@ await call("container_run", ["image": .string(image), "name": .string(name + "-x
 
 print("\n## inspect, exec, logs, stats")
 let inspected = await call("container_inspect", ["id": .string(name)])
-await call("container_exec", ["id": .string(name), "command": ["cat", "/src/greeting.txt"]])
-await call("container_exec", ["id": .string(name), "command": ["sh", "-c", "echo written > /out/probe.txt && touch /src/blocked"]], note: "writable /out, read-only /src")
-let environment = await call("container_exec", ["id": .string(name), "command": ["env"]])
-await call("container_exec", ["id": .string(name), "command": ["sleep", "30"], "timeout_seconds": 2], note: "killed at the timeout")
+await call("container_run_command", ["id": .string(name), "command": ["cat", "/src/greeting.txt"]])
+await call("container_run_command", ["id": .string(name), "command": ["sh", "-c", "echo written > /out/probe.txt && touch /src/blocked"]], note: "writable /out, read-only /src")
+let environment = await call("container_run_command", ["id": .string(name), "command": ["env"]])
+await call("container_run_command", ["id": .string(name), "command": ["sleep", "30"], "timeout_seconds": 2], note: "killed at the timeout")
 await call("container_get_logs", ["id": .string(name), "limit": 20])
 await call("container_get_stats", ["id": .string(name)])
 
@@ -221,7 +221,7 @@ print("\n## protected and infrastructure containers")
 let listing = object(await call("container_list"))["containers"] as? [[String: Any]] ?? []
 if let protected = listing.first(where: { ($0["protected"] as? Bool) == true })?["id"] as? String {
     await call("container_stop", ["id": .string(protected)], expect: "refused", note: "listed as protected")
-    await call("container_exec", ["id": .string(protected), "command": ["true"]], expect: "refused")
+    await call("container_run_command", ["id": .string(protected), "command": ["true"]], expect: "refused")
     await call("container_get_logs", ["id": .string(protected)], expect: "refused")
     await call("container_delete", ["id": .string(protected)], expect: "refused")
 }

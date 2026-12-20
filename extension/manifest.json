@@ -120,7 +120,7 @@
       "description": "Stops one container gracefully, then kills it after 'timeout_seconds'. Its processes and tmpfs contents are lost; the files in mounts and volumes stay."
     },
     {
-      "name": "container_exec",
+      "name": "container_run_command",
       "description": "Runs an argument array, never a shell string, in one running container, with no TTY and no stdin. The command has the container's network and its writable mounts, so it can reach hosts on the internet and change files of this Mac that the container may write. It is killed at the timeout (the configured one, at most 170 seconds)."
     },
     {

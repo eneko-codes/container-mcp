@@ -12,7 +12,7 @@ public enum ToolName: String, CaseIterable, Sendable {
     case containerRun = "container_run"
     case containerStart = "container_start"
     case containerStop = "container_stop"
-    case containerExec = "container_exec"
+    case containerExec = "container_run_command"
     case imagePull = "container_pull_image"
     case imageBuild = "container_build_image"
     case volumeCreate = "container_create_volume"

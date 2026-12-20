@@ -51,7 +51,7 @@ extension NativeBackend {
             } catch {
                 throw ContainerizationError(
                     .internalError,
-                    message: "the command did not finish within \(specification.timeoutSeconds) seconds and could not be killed, so it may still be running. Look with container_list, or run ps through container_exec, before running it again: \(error)")
+                    message: "the command did not finish within \(specification.timeoutSeconds) seconds and could not be killed, so it may still be running. Look with container_list, or run ps through container_run_command, before running it again: \(error)")
             }
             _ = await Self.race(seconds: 5) { try await process.wait() }
         }
