@@ -12,7 +12,7 @@ Not affiliated with or endorsed by Apple Inc.
 
 ## Tools
 
-Listings are paged with `limit` and `offset`, and the first lines of a result say what it left out. A tool that runs, starts, stops, executes in, builds or deletes needs `confirm: true`, and all but the service start need `expected_name`, the name the caller believes the object has: the present name is read first, and a different one changes nothing and is reported with both names. Containers, volumes and networks are named by their ID, which is their name; an image by its reference, beside its digest.
+The tool descriptions in the client are one sentence each; this table says more. Listings are paged with `limit` and `offset`, and the first lines of a result say what it left out. A tool that runs, starts, stops, executes in, builds or deletes needs `confirm: true`, and all but the service start need `expected_name`, the name the caller believes the object has: the present name is read first, and a different one changes nothing and is reported with both names. A call refused for a missing `confirm` says what the call would do, for the person to agree to. A build says when no `<Dockerfile>.dockerignore` was found, and an empty output log says to read the boot log with `boot`. Containers, volumes and networks are named by their ID, which is their name; an image by its reference, beside its digest.
 
 | Tool | Effect | What it does |
 |---|---|---|

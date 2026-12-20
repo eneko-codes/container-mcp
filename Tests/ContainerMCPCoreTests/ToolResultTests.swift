@@ -291,6 +291,17 @@ private func object(_ result: ToolOutput) -> [String: Any] {
         #expect(specification.ignorePatterns == Data(".env\n".utf8))
     }
 
+    @Test func buildSaysWhenNoIgnoreFileWasFound() async throws {
+        let fixture = try await Fixture()
+        defer { fixture.remove() }
+        let context = fixture.readOnlyRoot + "/build"
+        let without = await fixture.call(.imageBuild, ["context_path": .string(context), "tag": "demo:1"])
+        #expect(without.text.contains(ToolDispatcher.noIgnoreFileNotice(dockerfile: "Dockerfile")), "\(without.text)")
+        try Data(".env\n".utf8).write(to: URL(fileURLWithPath: context + "/Dockerfile.dockerignore"))
+        let with = await fixture.call(.imageBuild, ["context_path": .string(context), "tag": "demo:2"])
+        #expect(!with.text.contains(ToolDispatcher.noIgnoreFileNotice(dockerfile: "Dockerfile")), "\(with.text)")
+    }
+
     @Test func buildRefusesAnIgnoreFileOutsideTheContextOrTooLarge() async throws {
         let fixture = try await Fixture()
         defer { fixture.remove() }
