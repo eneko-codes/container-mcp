@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "container-mcp",
   "display_name": "Apple container",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Manage the Linux containers of Apple's container tool on this Mac under a strict policy",
   "long_description": "A local MCP server written in Swift that lets Claude list, run, start, stop, exec into, build and delete the Linux containers that Apple's container tool runs on this Mac.\n\nEvery call passes one policy: host folders only inside the folders you choose (read-only unless you allow writing), published ports on 127.0.0.1 only, images only from the registries you list, CPU, memory and time limits, and a list of containers Claude may never touch. A stopped container's stored mounts, ports and networks are approved again when it is started. Write tools stay off until you turn on Allow write tools, and each call that runs, stops or deletes something needs confirm and the name of the object it is about.\n\nEvery call is logged in ~/Library/Logs/codes.eneko.mcp as the names of the containers, images, volumes and networks it touched, never a command, an environment value or an output.\n\nLists come in pages, and a result that leaves something out says so in plain words, with the offset to pass for the rest. A call is answered within 200 seconds, so a pull, a build or a command that needs longer cannot finish.\n\nNeeds container 1.7.1 installed and its service running. This server is not sandboxed: it registers the container service with launchd. Not affiliated with or endorsed by Apple Inc.",
   "author": {
