@@ -70,10 +70,10 @@ final class Arguments {
         }
     }
 
-    func requireConfirmation() throws(Refusal) {
+    func requireConfirmation(consequence: String) throws(Refusal) {
         guard try boolean("confirm", default: false) else {
             throw Refusal(
-                .confirmationMissing, "this call changes or runs something and needs confirm=true",
+                .confirmationMissing, "this call needs confirm=true. \(consequence)",
                 allowed: "the same call with confirm=true, once the person has agreed")
         }
     }

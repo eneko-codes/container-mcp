@@ -59,6 +59,12 @@ struct ProbeError: Error, CustomStringConvertible {
 ) async throws -> [String: Value] {
     lastRequestID += 1
     let id = Value.int(lastRequestID)
+    var parameters = parameters
+    var metadata = parameters["_meta"]?.objectValue ?? [:]
+    metadata["io.modelcontextprotocol/protocolVersion"] = .string(MCPHandler.protocolVersion)
+    metadata["io.modelcontextprotocol/clientCapabilities"] = [:]
+    metadata["io.modelcontextprotocol/clientInfo"] = ["name": "container-mcp-probe", "version": "0.1.0"]
+    parameters["_meta"] = .object(metadata)
     try send(["jsonrpc": "2.0", "id": id, "method": .string(method), "params": .object(parameters)])
     while let message = try await readMessage() {
         if message["id"] == id {
@@ -77,16 +83,11 @@ struct ProbeError: Error, CustomStringConvertible {
     throw ProbeError(description: "the server closed its output before answering \(method)")
 }
 
-let initialize = try await request(
-    "initialize",
-    [
-        "protocolVersion": "2025-11-25", "capabilities": [:],
-        "clientInfo": ["name": "container-mcp-probe", "version": "0.1.0"],
-    ])
-try send(["jsonrpc": "2.0", "method": "notifications/initialized"])
-let serverInfo = initialize["serverInfo"]?.objectValue ?? [:]
-print("## initialize")
-print("server: \(serverInfo["name"]?.stringValue ?? "?") \(serverInfo["version"]?.stringValue ?? "?"), protocol \(initialize["protocolVersion"]?.stringValue ?? "?")")
+let discovered = try await request("server/discover")
+let serverInfo = discovered["_meta"]?.objectValue?["io.modelcontextprotocol/serverInfo"]?.objectValue ?? [:]
+let versions = discovered["supportedVersions"]?.arrayValue?.compactMap(\.stringValue) ?? []
+print("## server/discover")
+print("server: \(serverInfo["name"]?.stringValue ?? "?") \(serverInfo["version"]?.stringValue ?? "?"), protocol \(versions.joined(separator: ", "))")
 
 let tools = try await request("tools/list")["tools"]?.arrayValue?.compactMap(\.objectValue) ?? []
 print("\n## tools/list: \(tools.count) tools")
@@ -200,10 +201,10 @@ await call("container_run", ["image": .string(image), "name": .string(name + "-x
 
 print("\n## inspect, exec, logs, stats")
 let inspected = await call("container_inspect", ["id": .string(name)])
-await call("container_exec", ["id": .string(name), "command": ["cat", "/src/greeting.txt"]])
-await call("container_exec", ["id": .string(name), "command": ["sh", "-c", "echo written > /out/probe.txt && touch /src/blocked"]], note: "writable /out, read-only /src")
-let environment = await call("container_exec", ["id": .string(name), "command": ["env"]])
-await call("container_exec", ["id": .string(name), "command": ["sleep", "30"], "timeout_seconds": 2], note: "killed at the timeout")
+await call("container_run_command", ["id": .string(name), "command": ["cat", "/src/greeting.txt"]])
+await call("container_run_command", ["id": .string(name), "command": ["sh", "-c", "echo written > /out/probe.txt && touch /src/blocked"]], note: "writable /out, read-only /src")
+let environment = await call("container_run_command", ["id": .string(name), "command": ["env"]])
+await call("container_run_command", ["id": .string(name), "command": ["sleep", "30"], "timeout_seconds": 2], note: "killed at the timeout")
 await call("container_get_logs", ["id": .string(name), "limit": 20])
 await call("container_get_stats", ["id": .string(name)])
 
@@ -220,7 +221,7 @@ print("\n## protected and infrastructure containers")
 let listing = object(await call("container_list"))["containers"] as? [[String: Any]] ?? []
 if let protected = listing.first(where: { ($0["protected"] as? Bool) == true })?["id"] as? String {
     await call("container_stop", ["id": .string(protected)], expect: "refused", note: "listed as protected")
-    await call("container_exec", ["id": .string(protected), "command": ["true"]], expect: "refused")
+    await call("container_run_command", ["id": .string(protected), "command": ["true"]], expect: "refused")
     await call("container_get_logs", ["id": .string(protected)], expect: "refused")
     await call("container_delete", ["id": .string(protected)], expect: "refused")
 }

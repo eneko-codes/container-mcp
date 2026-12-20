@@ -16,8 +16,10 @@ enum Schema {
         return .object(schema)
     }
 
-    static func enumeration(_ description: String, _ values: [String]) -> Value {
-        .object(["type": "string", "description": .string(description), "enum": .array(values.map { .string($0) })])
+    static func enumeration(_ description: String, _ values: [String], default fallback: String? = nil) -> Value {
+        var schema: [String: Value] = ["type": "string", "description": .string(description), "enum": .array(values.map { .string($0) })]
+        if let fallback { schema["default"] = .string(fallback) }
+        return .object(schema)
     }
 
     static func integer(_ description: String, minimum: Int? = nil, maximum: Int? = nil, default fallback: Int? = nil) -> Value {
@@ -28,8 +30,10 @@ enum Schema {
         return .object(schema)
     }
 
-    static func boolean(_ description: String) -> Value {
-        .object(["type": "boolean", "description": .string(description)])
+    static func boolean(_ description: String, default fallback: Bool? = nil) -> Value {
+        var schema: [String: Value] = ["type": "boolean", "description": .string(description)]
+        if let fallback { schema["default"] = .bool(fallback) }
+        return .object(schema)
     }
 
     static func array(_ items: Value, _ description: String, maxItems: Int) -> Value {
@@ -39,12 +43,12 @@ enum Schema {
     static let longestPath = 4_096
     static let longestName = 128
 
-    static let containerID = string("Container name (which is also its ID), as container_list shows it.", pattern: ContainerName.containerPattern, maxLength: ContainerName.longestContainerName)
+    static let containerID = string("Name of the container, which is also its ID.", pattern: ContainerName.containerPattern, maxLength: ContainerName.longestContainerName)
     static let environment = array(
-        string("KEY=value. The key-only form, which would copy a value from the host, is refused.", pattern: Policy.environmentEntryPattern, maxLength: Policy.longestArgument),
+        string("KEY=value.", pattern: Policy.environmentEntryPattern, maxLength: Policy.longestArgument),
         "Environment variables as KEY=value entries.", maxItems: Policy.maximumArguments)
     static let arguments = array(
-        string("One argument. Never parsed by a shell.", maxLength: Policy.longestArgument),
+        string("One argument.", maxLength: Policy.longestArgument),
         "Argument array; the first element is the executable.", maxItems: Policy.maximumArguments)
 }
 

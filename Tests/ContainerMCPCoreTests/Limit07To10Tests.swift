@@ -236,7 +236,7 @@ private func json(_ result: ToolOutput) throws -> [String: Any] {
 
     func send(_ handler: MCPHandler, _ tool: String, _ arguments: String) async {
         _ = await handler.respond(
-            to: "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"\(tool)\",\"arguments\":\(arguments)}}")
+            to: "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientCapabilities\":{}},\"name\":\"\(tool)\",\"arguments\":\(arguments)}}")
     }
 
     @Test func aCommandAnEnvironmentAValueAndAnOutputNeverReachTheLog() async throws {
@@ -245,13 +245,13 @@ private func json(_ result: ToolOutput) throws -> [String: Any] {
         await fixture.backend.set(execResult: ExecResult(exitCode: 0, timedOut: false, standardOutput: "output-s3cr3t\n", standardError: ""))
         let lines = Lines()
         let handler = handler(fixture, into: lines)
-        await send(handler, "container_exec", #"{"id":"api","expected_name":"api","confirm":true,"command":["print-s3cr3t-command"],"env":["PASSWORD=s3cr3t-exec"]}"#)
+        await send(handler, "container_run_command", #"{"id":"api","expected_name":"api","confirm":true,"command":["print-s3cr3t-command"],"env":["PASSWORD=s3cr3t-exec"]}"#)
         await send(handler, "container_run", #"{"image":"alpine","expected_name":"alpine","confirm":true,"name":"web","env":["API_TOKEN=s3cr3t-run"]}"#)
         await send(handler, "container_build_image", #"{"confirm":true,"context_path":"\#(fixture.readOnlyRoot)/build","tag":"demo:2","build_args":["KEY=s3cr3t-build"]}"#)
         let text = lines.all.joined(separator: "\n")
         #expect(!text.contains("s3cr3t"))
         #expect(!text.contains("PASSWORD") && !text.contains("API_TOKEN"))
-        #expect(text.contains("\"tool\":\"container_exec\""))
+        #expect(text.contains("\"tool\":\"container_run_command\""))
         #expect(text.contains("\"name\":\"api\""))
     }
 

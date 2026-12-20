@@ -109,6 +109,8 @@ extension ToolDispatcher {
 
     static let olderLogNotReadable = "Only the last \(LogTail.readBytes / 1_048_576) MiB of the log is read; older output cannot be reached."
 
+    static let emptyOutputLog = "The output log is empty. Pass boot=true to read the VM boot log."
+
     static func logPage(
         _ arguments: Arguments, container: ContainerSummary, boot: Bool, source: any LogSource, limit: Int, offset: Int,
         maximumBytes: Int,
@@ -127,6 +129,7 @@ extension ToolDispatcher {
                 notices.append(position)
             }
             if !startsAtBeginning, offset + page.count >= total { notices.append(olderLogNotReadable) }
+            if !boot, total == 0 { notices.append(emptyOutputLog) }
             return ToolStandard.withNotices(
                 notices,
                 render([

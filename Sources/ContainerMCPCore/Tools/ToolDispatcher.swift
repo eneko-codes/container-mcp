@@ -167,7 +167,7 @@ public actor ToolDispatcher {
             throw Refusal(.inputInvalid, "\(name) is required", allowed: "the arguments in the tool's input schema")
         }
         if ToolCatalog.requiredArguments(of: tool).contains("confirm") {
-            try arguments.requireConfirmation()
+            try arguments.requireConfirmation(consequence: tool.consequence)
         }
 
         switch tool {
@@ -655,13 +655,21 @@ public actor ToolDispatcher {
         let images = try await Self.withTimeout(seconds: policy.configuration.effectiveBuildTimeoutSeconds, operation: "build", look: .imagesList) {
             try await self.backend.buildImage(specification, progress: progress)
         }
+        var notices = arguments.notices
+        if specification.ignorePatterns == nil {
+            notices.append(Self.noIgnoreFileNotice(dockerfile: input.dockerfile ?? "Dockerfile"))
+        }
         for image in images { await ownedImages.add(image.reference) }
         let names = images.map(\.reference).joined(separator: ", ")
         return Output(
             text: Self.receipt(
                 "Built image \(names.isEmpty ? specification.tag : names) from \(ToolStandard.echo(input.contextPath)).",
-                notices: arguments.notices, ["images": try images.map { try Self.jsonObject($0) }]),
+                notices: notices, ["images": try images.map { try Self.jsonObject($0) }]),
             objects: images.map(Self.object))
+    }
+
+    static func noIgnoreFileNotice(dockerfile: String) -> String {
+        "There is no \(ToolStandard.echo(dockerfile)).dockerignore in the build context, so everything in the context was sent to the builder. Ignore patterns are read only from a file with that name."
     }
 
     static func registryDomain(_ status: SystemStatus) throws -> String {

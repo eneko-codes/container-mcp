@@ -48,6 +48,14 @@ struct NamesAndConfirmationTests {
         #expect(await fixture.backend.reads == 0)
     }
 
+    @Test("The refusal of a missing confirm says what the call would do", arguments: changingTools)
+    func confirmRefusalStatesTheConsequence(_ tool: ToolName) async throws {
+        let fixture = try await Self.fixture()
+        defer { fixture.remove() }
+        let result = await fixture.call(tool, Self.arguments[tool] ?? [:], confirmed: false)
+        #expect(result.text.contains(tool.consequence), "\(result.text)")
+    }
+
     @Test("confirm=false is refused like a missing confirm", arguments: changingTools)
     func confirmFalseIsRefused(_ tool: ToolName) async throws {
         let fixture = try await Self.fixture()

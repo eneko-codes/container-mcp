@@ -239,7 +239,7 @@ import Testing
         #expect(Self.split(past).object["lines"] as? [String] == [])
     }
 
-    @Test("A log that fits one page and an empty log carry no notice")
+    @Test("A log that fits one page carries no notice, and an empty output log says to read the boot log")
     func logWholeAndEmpty() async throws {
         let fixture = try await Fixture(containers: [Fixture.owned("web")])
         defer { fixture.remove() }
@@ -250,7 +250,7 @@ import Testing
         #expect(Self.split(whole).object["log"] as? String == "output")
         await fixture.backend.set(logData: Data())
         let empty = await fixture.call(.containerLogs, ["id": "web"])
-        #expect(empty.text.hasPrefix("{"))
+        #expect(Self.split(empty).notices == [ToolDispatcher.emptyOutputLog])
         #expect(Self.split(empty).object["lines"] as? [String] == [])
     }
 
@@ -284,6 +284,16 @@ import Testing
         }
         #expect(pieces.map(\.count) == [ToolCatalog.logLineWidth, ToolCatalog.logLineWidth, 500])
         #expect(pieces.joined() == line)
+    }
+
+    @Test("An empty output log says that the boot log can be read, and an empty boot log does not")
+    func logEmptyOutput() throws {
+        let arguments = try Arguments(nil, allowed: [])
+        let empty = DataLog(Data())
+        let output = try ToolDispatcher.logPage(arguments, container: Fixture.owned("web"), boot: false, source: empty, limit: 100, offset: 0, maximumBytes: 10_000)
+        #expect(Self.split(output).notices.contains(ToolDispatcher.emptyOutputLog), "\(Self.split(output).notices)")
+        let boot = try ToolDispatcher.logPage(arguments, container: Fixture.owned("web"), boot: true, source: empty, limit: 100, offset: 0, maximumBytes: 10_000)
+        #expect(!Self.split(boot).notices.contains(ToolDispatcher.emptyOutputLog))
     }
 
     @Test("A log read from its end says that older output cannot be reached, on the page that ends it")
@@ -603,48 +613,34 @@ import Testing
         #expect(Duration.seconds(ToolCatalog.longestOperationSeconds) < ToolCatalog.callDeadline)
     }
 
-    @Test("The instructions and every description are within the limit")
+    @Test("Every description is within the limit")
     func texts() {
-        #expect(ToolStandard.overlongTexts(instructions: ContainerMCPServer.instructions, catalog: ToolCatalog.tools).isEmpty)
-        #expect(ContainerMCPServer.instructions.utf16.count <= ToolStandard.longestDescription)
+        #expect(ToolStandard.overlongDescriptions(ToolCatalog.tools).isEmpty)
     }
 
-    @Test("The bounds the descriptions state are the ones the code enforces")
+    @Test("The bounds in the schemas are the ones the code enforces")
     func statedBounds() throws {
-        func description(_ tool: ToolName) -> String { ToolCatalog.tools.first { $0.name == tool.rawValue }?.description ?? "" }
         func properties(_ tool: ToolName) throws -> [String: Value] {
             try #require(ToolCatalog.tools.first { $0.name == tool.rawValue }?.inputSchema.objectValue?["properties"]?.objectValue)
         }
-        for (tool, things, limits, fallback) in [
-            (ToolName.containersList, "containers", ToolCatalog.containerLimitRange, ToolCatalog.defaultContainerLimit),
-            (.imagesList, "images", ToolCatalog.imageLimitRange, ToolCatalog.defaultImageLimit),
-            (.volumesList, "volumes", ToolCatalog.volumeLimitRange, ToolCatalog.defaultVolumeLimit),
-            (.networksList, "networks", ToolCatalog.networkLimitRange, ToolCatalog.defaultNetworkLimit),
+        for (tool, limits, fallback) in [
+            (ToolName.containersList, ToolCatalog.containerLimitRange, ToolCatalog.defaultContainerLimit),
+            (.imagesList, ToolCatalog.imageLimitRange, ToolCatalog.defaultImageLimit),
+            (.volumesList, ToolCatalog.volumeLimitRange, ToolCatalog.defaultVolumeLimit),
+            (.networksList, ToolCatalog.networkLimitRange, ToolCatalog.defaultNetworkLimit),
         ] {
             let limit = try #require(try properties(tool)["limit"]?.objectValue)
             #expect(limit["minimum"] == .int(limits.lowerBound))
             #expect(limit["maximum"] == .int(limits.upperBound))
             #expect(limit["default"] == .int(fallback))
-            #expect(description(tool).contains("Returns \(fallback) \(things) to a page"), "\(tool)")
             let offset = try #require(try properties(tool)["offset"]?.objectValue)
             #expect(offset["minimum"] == .int(ToolCatalog.offsetRange.lowerBound))
             #expect(offset["maximum"] == .int(ToolCatalog.offsetRange.upperBound))
         }
-        #expect(description(.containerLogs).contains("the last \(ToolCatalog.defaultLogLimit) lines"))
-        #expect(description(.containerLogs).contains("in about \(ToolStandard.usualPage) characters"))
-        #expect(description(.containerLogs).contains("longer than \(ToolCatalog.logLineWidth) characters"))
-        #expect(description(.containerLogs).contains("Only the last \(LogTail.readBytes / 1_048_576) MiB"))
-        #expect(description(.containerExec).contains("at most \(ToolCatalog.longestOperationSeconds) seconds"))
-        #expect(description(.containerExec).contains("at most \(ToolStandard.longestResult) characters"))
-        #expect(description(.containerInspect).contains("longer than \(ToolStandard.longestResult) characters"))
-        #expect(description(.imageInspect).contains("longer than \(ToolStandard.longestResult) characters"))
-        for tool in [ToolName.containerRun, .imagePull, .imageBuild] {
-            #expect(description(tool).contains("at most \(ToolCatalog.longestOperationSeconds) seconds"), "\(tool)")
-        }
         let stop = try #require(try properties(.containerStop)["timeout_seconds"]?.objectValue)
+        #expect(stop["minimum"] == .int(ToolCatalog.stopTimeoutRange.lowerBound))
         #expect(stop["maximum"] == .int(ToolCatalog.stopTimeoutRange.upperBound))
-        let instructions = ContainerMCPServer.instructions
-        #expect(instructions.contains("not finished after \(ToolCatalog.callDeadline.components.seconds) seconds"))
+        #expect(stop["default"] == .int(ToolCatalog.defaultStopTimeoutSeconds))
         #expect(ToolCatalog.callDeadline < ToolStandard.timeLimit)
     }
 
