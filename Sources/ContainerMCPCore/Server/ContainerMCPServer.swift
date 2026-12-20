@@ -2,7 +2,7 @@ import Foundation
 import Synchronization
 
 public enum ContainerMCPServer {
-    public static let version = "2.0.0"
+    public static let version = "2.0.1"
 
     public static func handler(tools: ContainerTools, log: @escaping @Sendable (String) -> Void) -> MCPHandler {
         MCPHandler(
