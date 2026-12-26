@@ -67,6 +67,27 @@ public struct Policy: Sendable {
         return (resolved, true)
     }
 
+    private func followingAliases(_ path: String, containerApplicationRoot: String?) throws(Refusal) -> String {
+        do {
+            return try FinderAlias.following(path) { mayName($0, containerApplicationRoot: containerApplicationRoot) }
+        } catch {
+            let roots = Refusal.list(configuration.mountRoots.map(\.path))
+            throw Refusal(
+                .aliasNotFollowed, String(error.localizedDescription.dropLast()),
+                allowed: "Finder aliases whose originals are inside the mount roots (\(roots)) and not protected")
+        }
+    }
+
+    private func mayName(_ original: String, containerApplicationRoot: String?) -> Bool {
+        guard let resolved = PathResolution.resolveExisting(original) else { return false }
+        let protected = paths.protectedPaths(containerApplicationRoot: containerApplicationRoot)
+        let overlapsProtected = protected.contains {
+            PathResolution.isSameOrInside(resolved, $0) || PathResolution.isSameOrInside($0, resolved)
+        }
+        return FinderAlias.processCanRead(resolved) && !overlapsProtected
+            && configuration.mountRoots.contains { PathResolution.isSameOrInside(resolved, $0.resolvedPath) }
+    }
+
     public static func approveEnvironment(_ entries: [String], field: String = "env") throws(Refusal) -> [String] {
         for (index, entry) in entries.enumerated() {
             guard let equals = entry.firstIndex(of: "=") else {
@@ -213,7 +234,8 @@ public struct Policy: Sendable {
         var bindMounts: [RunSpecification.BindMount] = []
         for (index, mount) in input.mounts.enumerated() {
             try Self.approveContainerPath(mount.containerPath, field: "mounts[\(index)].container_path")
-            let approved = try approveHostPath(mount.hostPath, wantsWritable: mount.writable, containerApplicationRoot: context.containerApplicationRoot)
+            let hostPath = try followingAliases(mount.hostPath, containerApplicationRoot: context.containerApplicationRoot)
+            let approved = try approveHostPath(hostPath, wantsWritable: mount.writable, containerApplicationRoot: context.containerApplicationRoot)
             guard destinations.insert(mount.containerPath).inserted else {
                 throw Refusal(.inputInvalid, "container path \(ToolStandard.echo(mount.containerPath)) is used twice", allowed: "one mount per container path")
             }
@@ -464,7 +486,8 @@ public struct Policy: Sendable {
     public func approveBuild(_ input: BuildInput, context: BuildContext) throws(Refusal) -> BuildSpecification {
         let contextDirectory: String
         do {
-            contextDirectory = try approveHostPath(input.contextPath, wantsWritable: false, containerApplicationRoot: context.containerApplicationRoot, purpose: "build context").resolved
+            let contextPath = try followingAliases(input.contextPath, containerApplicationRoot: context.containerApplicationRoot)
+            contextDirectory = try approveHostPath(contextPath, wantsWritable: false, containerApplicationRoot: context.containerApplicationRoot, purpose: "build context").resolved
         } catch {
             throw Refusal(.buildContext, error.reason, allowed: error.allowed)
         }
@@ -477,7 +500,9 @@ public struct Policy: Sendable {
         guard !relative.hasPrefix("/") else {
             throw Refusal(.buildContext, "dockerfile \(ToolStandard.echo(relative)) is absolute", allowed: "a path relative to the build context")
         }
-        guard let dockerfile = PathResolution.resolveExisting(contextDirectory + "/" + relative) else {
+        let dockerfilePath = try followingAliases(
+            contextDirectory + "/" + relative, containerApplicationRoot: context.containerApplicationRoot)
+        guard let dockerfile = PathResolution.resolveExisting(dockerfilePath) else {
             throw Refusal(.buildContext, "dockerfile \(ToolStandard.echo(relative)) does not exist in the context", allowed: "a Dockerfile inside the build context")
         }
         guard PathResolution.isSameOrInside(dockerfile, contextDirectory), dockerfile != contextDirectory else {
@@ -491,7 +516,9 @@ public struct Policy: Sendable {
         }
         let ignoreName = relative + ".dockerignore"
         var ignorePatterns: Data?
-        if let ignoreFile = PathResolution.resolveExisting(contextDirectory + "/" + ignoreName) {
+        let ignorePath = try followingAliases(
+            contextDirectory + "/" + ignoreName, containerApplicationRoot: context.containerApplicationRoot)
+        if let ignoreFile = PathResolution.resolveExisting(ignorePath) {
             guard PathResolution.isSameOrInside(ignoreFile, contextDirectory), ignoreFile != contextDirectory else {
                 throw Refusal(.buildContext, "\(ToolStandard.echo(ignoreName)) resolves outside the build context", allowed: "an ignore file inside the build context")
             }

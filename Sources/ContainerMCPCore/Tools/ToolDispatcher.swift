@@ -43,12 +43,26 @@ public actor ToolDispatcher {
                 failure: "ToolDispatcher.unknownTool", text: "'\(ToolStandard.echo(name))' is not a tool of this server.")
         }
         let named = Self.namedObjects(tool, arguments)
-        return await Deadline.run(within: deadline) {
-            await self.complete(tool, arguments: arguments, progress: progress, named: named)
-        }
+        let trail = FinderAlias.Trail()
+        let output =
+            await FinderAlias.$trail.withValue(trail) {
+                await ToolStandard.$noticesAddedLater.withValue({ trail.notices }) {
+                    await Deadline.run(within: deadline) {
+                        await self.complete(tool, arguments: arguments, progress: progress, named: named)
+                    }
+                }
+            }
             ?? ToolOutput(
                 failure: "ToolDispatcher.timedOut",
                 text: Self.timeoutMessage(tool, seconds: Int(deadline.components.seconds)), objects: named)
+        return Self.saying(trail.notices, output)
+    }
+
+    static func saying(_ notices: [String], _ output: ToolOutput) -> ToolOutput {
+        guard !notices.isEmpty, case .text(let text)? = output.content.first else { return output }
+        var said = output
+        said.content[0] = .text(ToolStandard.withNotices(notices, text))
+        return said
     }
 
     private func complete(

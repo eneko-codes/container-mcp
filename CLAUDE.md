@@ -8,7 +8,7 @@ Unit tests use `FakeBackend`, which records every call and changes its state as 
 
 ## Not sandboxed, and pinned
 
-`container_start_system` registers the service's launch agent with `launchctl bootstrap`, which the App Sandbox refuses, so `scripts/pack.sh` signs without entitlements, runs no `check-sandbox.sh` and fails if the binary is sandboxed. The policy in `Sources/ContainerMCPCore/Policy` is therefore the boundary: every tool reaches the backend through `ToolDispatcher`, and the backend does no checks of its own.
+`container_start_system` registers the service's launch agent with `launchctl bootstrap`, which the App Sandbox refuses, so `scripts/pack.sh` signs without entitlements, runs no `check-sandbox.sh` and fails if the binary is sandboxed. The policy in `Sources/ContainerMCPCore/Policy` is therefore the boundary: every tool reaches the backend through `ToolDispatcher`, and the backend does no checks of its own. `Policy.approveRun` and `approveBuild` follow Finder aliases with `FinderAlias` before they judge a host path, and name an original only when it is inside a mount root and not protected.
 
 Apple's container packages are a dependency on purpose, each pinned with `exact:` and checked by `PinTests` and `scripts/pack.sh`. The XPC messages of the service are Codable structs with no version negotiation, so `NativeBackend.expectedServiceVersion` and the `apple/container` pin change together, and `Package.resolved` stays committed.
 
