@@ -46,8 +46,10 @@ public actor ToolDispatcher {
         let trail = FinderAlias.Trail()
         let output =
             await FinderAlias.$trail.withValue(trail) {
-                await Deadline.run(within: deadline) {
-                    await self.complete(tool, arguments: arguments, progress: progress, named: named)
+                await ToolStandard.$noticesAddedLater.withValue({ trail.notices }) {
+                    await Deadline.run(within: deadline) {
+                        await self.complete(tool, arguments: arguments, progress: progress, named: named)
+                    }
                 }
             }
             ?? ToolOutput(
