@@ -6,6 +6,7 @@ public enum Rule: String, Sendable, Codable, CaseIterable {
     case configurationWriteToolsOff = "config.write-tools-off"
     case serviceVersionMismatch = "service.version-mismatch"
     case inputInvalid = "input.invalid"
+    case aliasNotFollowed = "path.alias"
     case mountOutsideRoots = "mount.outside-roots"
     case mountProtected = "mount.protected"
     case mountWritableNotAllowed = "mount.writable-not-allowed"
